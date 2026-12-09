@@ -1,0 +1,5 @@
+#define HTS_CC "gcc"
+#define HTS_CPPFLAGS "-I/home/ktc/miniconda3/include"
+#define HTS_CFLAGS "-Wall -g -O2 -fvisibility=hidden"
+#define HTS_LDFLAGS "-L/home/ktc/miniconda3/lib -fvisibility=hidden "
+#define HTS_LIBS "-ldeflate -llzma -lbz2 -lz -lm  -lcurl -lcrypto"
