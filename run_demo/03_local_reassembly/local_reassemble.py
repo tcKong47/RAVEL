@@ -1185,8 +1185,8 @@ def run_gap_repairs(args,assembly,events,patches,joins,hifiasm,minimap2):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assembly', type=Path, default=Path('data/simulated_assembly.fa.gz'))
-    parser.add_argument('--bam', type=Path, default=Path('data/simulated_assembly.hifi.15x.sort.bam'))
-    parser.add_argument('--reads', type=Path, default=Path('data/chr17.30Mb.hifi.15x.fasta.gz'))
+    parser.add_argument('--bam', type=Path, default=Path('data/simulated_assembly.hifi.14x.sort.bam'))
+    parser.add_argument('--reads', type=Path, default=Path('data/chr17.30Mb.hifi.14x.fasta.gz'))
     parser.add_argument('--bed', type=Path, default=Path('ravel_output/ravel_output.misassembly.bed'))
     parser.add_argument('--chains', type=Path, default=Path('ravel_output/ravel_output.site_chains.txt'))
     parser.add_argument('--outdir', type=Path, default=Path('03_local_reassembly/results'))

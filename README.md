@@ -208,7 +208,7 @@ The script creates a Conda environment named ravel and installs the tools requir
 
 ### Included data and workflow
 
-The demo includes a simulated misassembled assembly derived from a 30-Mb segment of human chromosome 17, together with 15× HiFi reads, read alignments, and ground-truth records.
+The demo includes a simulated misassembled assembly derived from a 30-Mb segment of human chromosome 17, together with 14× HiFi reads, read alignments, and ground-truth records.
 
 A total of 30 misassembly events were introduced, including 6 fragment indels, 6 misjoins, 4 inversions, 2 collapses, 4 duplications, and 8 centromeric satellite-associated errors.
 

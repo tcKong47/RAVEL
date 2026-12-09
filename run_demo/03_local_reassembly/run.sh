@@ -19,8 +19,8 @@ set -euo pipefail
 # After successful completion, replaced events retain only commands/logs/PAF.
 python3 -B 03_local_reassembly/local_reassemble.py \
   --assembly data/simulated_assembly.fa.gz \
-  --bam data/simulated_assembly.hifi.15x.sort.bam \
-  --reads data/chr17.30Mb.hifi.15x.fasta.gz \
+  --bam data/simulated_assembly.hifi.14x.sort.bam \
+  --reads data/chr17.30Mb.hifi.14x.fasta.gz \
   --bed ravel_output/ravel_output.misassembly.bed \
   --chains ravel_output/ravel_output.site_chains.txt \
   --outdir 03_local_reassembly/results \
