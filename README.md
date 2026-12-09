@@ -1,6 +1,6 @@
-# RAVEL: Misassembly detection through read-level evidence linkage
+# RAVEL: Read-based detection of genome misassemblies through multi-scale alignment evidence integration
 
-RAVEL detects candidate misassemblies in draft genome assemblies using PacBio HiFi or Oxford Nanopore read alignments. It links multiple alignment signals carried by the same reads and evaluates support for the assembly sequence before reporting candidate error regions.
+RAVEL is a reference-free tool for detecting and classifying genome misassemblies by integrating multi-scale read-alignment and coverage evidence through read-level linkage, enabling accurate identification of complex misassemblies in repetitive and homologous regions.
 
 ## Table of Contents
 
@@ -17,27 +17,30 @@ RAVEL detects candidate misassemblies in draft genome assemblies using PacBio Hi
 
 ## Getting started
 
-The commands below assume that the source package has been downloaded and that the current directory is `RAVEL_v1.0`. Use a Linux x86_64 environment, including Linux under WSL.
+Download the RAVEL source code:
+```bash
+git clone https://github.com/tcKong47/RAVEL.git
+cd RAVEL
+```
 
-If the build dependencies are already installed and the bundled HTSlib is configured for your machine:
-
+Build RAVEL from source:
 ```bash
 make -j8
 ./ravel --help
 ```
 
-For a fresh environment or a source package containing build files from another machine, follow [Installation](#installation) first.
-
-Run RAVEL on an assembly and its long-read alignments:
-
+Run RAVEL with your own data (the final predictions are written to results/sample.misassembly.bed):
 ```bash
 ./ravel --fasta assembly.fa --bam reads.sorted.bam --threads 8 --ploidy 1 --output-prefix results/sample
 ```
 
-The final predictions are written to `results/sample.misassembly.bed`. The parent output directory is created automatically.
+A complete example using the provided test data is available in [run_demo](run_demo/). Install the additional dependencies using Conda:
+```bash
+bash run_demo/install_dependencies.sh
+conda activate ravel
+```
 
-A complete example with supplied input data is available in [run_demo](run_demo/). After installation, run it from that directory:
-
+These dependencies are required for evaluation and local reassembly-based correction in the demo, but not for basic misassembly detection with RAVEL. Run the complete demo, including misassembly detection, evaluation, and local reassembly correction:
 ```bash
 cd run_demo
 bash run_demo.sh
@@ -45,17 +48,15 @@ bash run_demo.sh
 
 ## Introduction
 
-RAVEL takes a draft assembly in FASTA format and reads aligned to that assembly in BAM format. Detection does not require a separate reference genome or a known-variant callset.
+RAVEL is a read-based tool for detecting and classifying genome misassemblies using a draft assembly (FASTA) and its long-read alignments (sorted BAM), without requiring a reference genome.
 
-The workflow has three main stages:
+RAVEL performs misassembly detection in three main steps:
 
-1. **Evidence extraction.** Collect mismatch, insertion, deletion, clipping, and read-depth evidence; normalize nearby signals and identify candidate sites.
-2. **Evidence linkage.** Connect candidate sites using shared read support and construct multi-site evidence chains. Evaluate support for the assembly sequence to filter supported regions.
-3. **Misassembly classification.** Integrate evidence chains, coverage abnormalities, clipping pairs, and gaps in spanning support; refine and consolidate the candidate intervals into final predictions.
+1. **Alignment filtering and evidence extraction.** Retain informative primary, supplementary, and selected secondary alignments, and extract multi-scale alignment (mismatch, insertion, deletion, clipping) and coverage signals as candidate evidence. 
+2. **Evidence linkage construction.** Establish linkages among candidate evidence using read-level support and construct a directed acyclic graph (DAG) to identify multi-evidence chains and standalone evidence.
+3. **Misassembly validation and classification.** Validate candidate misassemblies based on read support and classify the retained events into different misassembly categories. RAVEL reports five output classes: EXPANSION, COLLAPSE, MISJOIN, INVERSION, and ERROR, with corresponding evidence labels provided for each prediction.
 
-The current output classes are `EXPANSION`, `COLLAPSE`, `MISJOIN`, `INVERSION`, and `ERROR`. Each prediction also retains its underlying evidence labels in a separate column.
-
-RAVEL supports haploid assemblies, primary or single-haplotype assemblies evaluated with reads from a diploid sample, and assemblies containing both haplotypes. The main executable performs detection. The accompanying demo provides a separate example of prediction-guided assembly correction.
+RAVEL supports haploid assemblies, single-haplotype assemblies, and haplotype-resolved assemblies. Benchmarks showed that RAVEL achieved the highest F1 scores, outperforming the best competing method across different sequencing platforms and coverage levels. Real-genome benchmarks further demonstrated that RAVEL predictions can guide local reassembly to improve assembly quality while maintaining genome completeness. A complete example of RAVEL-guided misassembly correction is provided in [run_demo](run_demo/).
 
 ## Installation
 
@@ -69,8 +70,6 @@ RAVEL supports haploid assemblies, primary or single-haplotype assemblies evalua
 
 ### Building from source
 
-The top-level Makefile links against `htslib-1.23/libhts.a`. If that library is missing, it invokes the HTSlib build. It does not automatically rerun HTSlib configuration for a new machine.
-
 From `RAVEL_v1.0`, build the bundled HTSlib and RAVEL:
 
 ```bash
@@ -80,9 +79,9 @@ cd .. && make -j8
 
 Reconfigure HTSlib if you encounter any of the following:
 
-- **Missing header files**, such as `zlib.h: No such file or directory`.
-- **Missing libraries**, such as `cannot find -lz` or `cannot find -llzma`.
-- **A different machine or Conda environment**, with the existing configuration still pointing to paths from the previous environment.
+- Missing header files, such as `zlib.h: No such file or directory`.
+- Missing libraries, such as `cannot find -lz` or `cannot find -llzma`.
+- A different machine or Conda environment, with the existing configuration still pointing to paths from the previous environment.
 
 With the required dependencies installed and the intended Conda environment activated, run the following command inside `htslib-1.23`, then compile HTSlib and RAVEL again:
 
@@ -94,13 +93,11 @@ CPPFLAGS=-I${CONDA_PREFIX}/include LDFLAGS=-L${CONDA_PREFIX}/lib ./configure
 
 ### Assembly FASTA
 
-Supply the assembly being evaluated, not a separate reference genome. Both plain FASTA and gzip-compressed FASTA are accepted. Scaffolds containing `N` gaps are retained as input sequences, and their N intervals are reported separately.
-
-Sequence identifiers and lengths must be consistent with the BAM reference dictionary. RAVEL reads the FASTA directly and does not require a FASTA index for detection.
+RAVEL accepts assembly sequences in FASTA or gzip-compressed FASTA format. Sequence names and lengths must match the reference sequences in the input BAM file. Scaffolds containing N gaps are supported, with N regions excluded from coverage analysis and reported separately.
 
 ### Read alignments
 
-Align the reads to the same assembly and coordinate-sort the BAM. Retain supplementary alignments and read sequences. Avoid discarding MAPQ-zero records before running RAVEL, particularly in haplotype-resolved mode.
+Align reads to the input assembly and coordinate-sort the resulting BAM file.
 
 For PacBio HiFi reads:
 
@@ -117,8 +114,6 @@ samtools index ont.sorted.bam
 ```
 
 `--MD` preserves the information needed to recover mismatches from CIGAR `M` operations. RAVEL also handles explicit mismatch operations in an extended CIGAR, but an M-only alignment without an MD tag does not provide mismatch-allele evidence.
-
-The detector streams the BAM without requiring its index. An index is required by the demo's local repair stage, which retrieves alignments by genomic interval.
 
 ## General usage
 
