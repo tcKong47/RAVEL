@@ -29,7 +29,7 @@ make -j8
 ./ravel --help
 ```
 
-Run RAVEL with your own data (the final predictions are written to results/sample.misassembly.bed):
+Run RAVEL with your own data (the final predictions are written to `results/sample.misassembly.bed`):
 ```bash
 ./ravel --fasta assembly.fa --bam reads.sorted.bam --threads 8 --ploidy 1 --output-prefix results/sample
 ```
@@ -119,6 +119,8 @@ samtools index ont.sorted.bam
 
 ### Haploid assembly with HiFi reads
 
+`--hifi` is enabled by default but can also be explicitly specified.
+
 ```bash
 ./ravel -f assembly.fa -b hifi.sorted.bam -t 8 --ploidy 1 --hifi -o results/haploid
 ```
@@ -133,13 +135,11 @@ When reads from both haplotypes are aligned to a primary or single-haplotype ass
 
 ### Assembly containing both haplotypes
 
-Use an assembly containing both haplotype sequence sets and reads aligned against that combined assembly:
+Use an assembly containing both haplotype sequence and reads aligned against that combined assembly:
 
 ```bash
 ./ravel -f hap1plus2.fa -b hap1plus2.hifi.sorted.bam -t 8 --ploidy 2 --haplotype-resolved -o results/diploid
 ```
-
-With `--ploidy 2 --haplotype-resolved`, the internal effective ploidy is set to 1. Haplotype-resolved mode also includes MAPQ-zero reference evidence in multi-node, gap, and singleton insertion/deletion support checks. It does not require paternal/maternal read labels and does not itself phase the assembly.
 
 ### ONT reads
 
@@ -149,39 +149,30 @@ Add `--ont` when evaluating an ONT BAM. For example, for a diploid assembly cont
 ./ravel -f hap1plus2.fa -b hap1plus2.ont.sorted.bam -t 8 --ploidy 2 --haplotype-resolved --ont -o results/diploid_ont
 ```
 
-The same flag can be combined with `--ploidy 1` for a haploid assembly. In the current implementation, ONT mode uses spanning-only reference support for singleton clipping events and removes two-site chains when both effective node lengths are below 30 bp.
-
 ## Output
 
 For `-o results/sample`, RAVEL writes:
 
 | File | Contents |
 | --- | --- |
-| `results/sample.misassembly.bed` | Final consolidated and classified misassembly predictions. |
-| `results/sample.depth_regions.bed` | Candidate low- and high-coverage regions, with region identifiers and mean depth. These are not all retained as final errors. |
-| `results/sample.site_chains.txt` | Evidence chains recorded during linkage construction, including node coordinates, effective lengths, scores, and read support. Subsequent filtering and consolidation can change the final event set. |
+| `results/sample.misassembly.bed` | Final classified misassembly predictions. |
+| `results/sample.depth_regions.bed` | Candidate low- and high-coverage regions (LCRs and HCRs), with region identifiers and mean depth. |
+| `results/sample.site_chains.txt` | Evidence chains recorded during linkage construction, including node coordinates, effective lengths, scores, and read support. |
 | `results/sample.n_regions.bed` | BED3 intervals of N runs in the input assembly; empty if none are present. |
 
 An output prefix ending in `/` receives the basename `ravel_output`. For example, `-o results/` writes `results/ravel_output.misassembly.bed` and the corresponding supporting files. Reusing a prefix overwrites its outputs.
 
-Progress messages and run statistics are written to standard error. Create the log directory before redirecting output, because the shell opens the log before RAVEL creates its output directory:
-
-```bash
-mkdir -p results
-./ravel -f assembly.fa -b hifi.sorted.bam -t 8 --ploidy 1 -o results/sample 2> results/sample.log
-```
-
 ### Final misassembly format
+
+The final misassembly predictions are reported in a five-column BED-format file (PREFIX.misassembly.bed).
 
 | Column | Description |
 | --- | --- |
-| `contig` | Input assembly sequence identifier. |
-| `start` | Zero-based start coordinate. |
-| `end` | Exclusive end coordinate. |
-| `source_type` | Evidence label or semicolon-separated combination of labels, such as `CLIP`, `MULTI_CHAIN`, `LCR`, `INSERTION`, or `INVERSION`. |
-| `final_type` | Final classification: `EXPANSION`, `COLLAPSE`, `MISJOIN`, `INVERSION`, or `ERROR`. |
-
-This is a custom five-column BED-style file: columns 4 and 5 are evidence and classification labels, not a standard BED name/score pair. Breakpoint-like predictions may occupy a one-base interval; that span is not an estimate of the full sequence change. Use the final file for predictions and the chain file to inspect supporting signals.
+| `contig` | Assembly sequence name. |
+| `start` | Start coordinate (0-based, inclusive). |
+| `end` | 	End coordinate (0-based, exclusive). |
+| `source_type` | Supporting evidence type(s), such as `CLIP`, `MULTI_CHAIN`, `LCR`, `INSERTION`, or `INVERSION`. |
+| `final_type` | Misassembly classification: `EXPANSION`, `COLLAPSE`, `MISJOIN`, `INVERSION`, or `ERROR`. |
 
 ## Commands and options
 
@@ -191,63 +182,41 @@ ravel --fasta <input.fa> --bam <reads.bam> [options]
 
 | Short option | Long option | Description | Default |
 | --- | --- | --- | --- |
-| `-f` | `--fasta` | Assembly FASTA, optionally gzip-compressed. | Required |
-| `-b` | `--bam` | Read alignments to the assembly, in sorted BAM format. | Required |
-| `-o` | `--output-prefix` | Output file prefix, optionally including a directory. | `ravel_output` |
-| `-t` | `--threads` | Thread budget, at least 1; divided between BAM decompression and pipeline processing when greater than 3. | `8` |
-| | `--bam-batch-size` | Number of records per BAM pipeline batch, at least 1. | `10000` |
-| | `--ploidy` | Dataset ploidy, a positive integer. See the assembly-specific examples above. | `1` |
-| | `--haplotype-resolved` | Enable haplotype-resolved support checks; change effective ploidy from 2 to 1 when `--ploidy 2` is supplied. | Off |
-| | `--hifi` | Use HiFi mode. | On |
-| | `--ont` | Enable the ONT-specific clipping-support and short two-site-chain rules. | Off |
+| `-f` | `--fasta` | Input assembly in FASTA or gzip-compressed FASTA format. | Required |
+| `-b` | `--bam` | Sorted read-to-assembly alignments in BAM format. | Required |
+| `-o` | `--output-prefix` | Prefix for output files, including an optional directory path. | `ravel_output` |
+| `-t` | `--threads` | Number of threads used for processing. | `8` |
+| | `--bam-batch-size` | Number of BAM records processed per batch. | `10000` |
+| | `--ploidy` | Ploidy of the sequencing dataset. | `1` |
+| | `--haplotype-resolved` | Enable haplotype-resolved assembly processing with haplotype-specific read-support checks. | Off |
+| | `--hifi` | Enable HiFi-specific processing. | On |
+| | `--ont` | Enable ONT-specific processing. | Off |
 | `-h` | `--help` | Print command-line help. | |
 
 ## Running the demo
 
 ### Installing dependencies with Conda
 
-The supplied installer creates a named Conda environment, or updates it if that name already exists. Conda must already be installed and available in the terminal.
-
-From `RAVEL_v1.0`:
+Install the dependencies using the provided script from the RAVEL project directory (Conda is required):
 
 ```bash
 bash run_demo/install_dependencies.sh
 conda activate ravel
 ```
 
-The installer uses the `conda-forge` and `bioconda` channels without changing the global channel configuration. It installs Python 3.12, Hifiasm 0.25.0, the alignment and plotting tools, and the compiler/HTSlib dependencies, then checks their availability.
-
-To use a different environment name:
-
-```bash
-bash run_demo/install_dependencies.sh ravel_demo
-conda activate ravel_demo
-```
-
-After activating the environment, follow [Building from source](#building-from-source) to compile RAVEL if needed.
+The script creates a Conda environment named ravel and installs the tools required for detection, evaluation, and local reassembly correction.
 
 ### Included data and workflow
 
-The demo uses a 30-Mb chromosome 17 reference segment, a simulated misassembled assembly, and supplied 15× HiFi reads and alignments. Its truth set contains 30 events: 6 fragment indels, 6 misjoins, 4 inversions, 2 collapses, 4 duplications, and 8 centromeric satellite-associated events.
+The demo includes a simulated misassembled assembly derived from a 30-Mb segment of human chromosome 17, together with 15× HiFi reads, read alignments, and ground-truth records.
 
-The supplied input files are:
+A total of 30 misassembly events were introduced, including 6 fragment indels, 6 misjoins, 4 inversions, 2 collapses, 4 duplications, and 8 centromeric satellite-associated errors.
 
-```text
-run_demo/data/
-├── simulated_assembly.fa.gz
-├── simulated_assembly.fa.fai
-├── simulated_assembly.hifi.15x.sort.bam
-├── simulated_assembly.hifi.15x.sort.bam.bai
-├── chr17.30Mb.hifi.15x.fasta.gz
-├── misassembly_truth.tsv
-└── assembly_segment_map.tsv
-```
-
-`run_demo.sh` runs detection, event-level evaluation, and prediction-guided repair in that order. It uses the supplied data directly: it does not simulate reads, regenerate the assembly, or remap the reads.
+The input files are provided in run_demo/data/.
 
 ### Complete workflow
 
-Activate the installed environment and change into `run_demo`:
+Run the complete demo from the `run_demo` directory:
 
 ```bash
 conda activate ravel
@@ -255,52 +224,30 @@ cd run_demo
 bash run_demo.sh
 ```
 
-All stage commands below must also be run from `run_demo`, except the optional simulation commands. The default detection and repair wrappers use 8 threads. Use the individual stages to customize their settings.
+The demo performs misassembly detection, event-level evaluation, and RAVEL-guided local reassembly correction using the supplied data. By default, the workflow uses 8 threads.
 
 ### Step 1: Detect misassemblies
+
+Run RAVEL using the provided assembly and read alignments:
 
 ```bash
 bash ravel.sh
 ```
 
-The wrapper runs `../ravel` with the supplied compressed assembly and BAM, `--ploidy 1`, and output prefix `ravel_output/ravel_output`. To change detection parameters, edit the wrapper or call `../ravel` directly.
-
-The complete workflow saves the detection log to `ravel.log`. Running `ravel.sh` alone prints the log to the terminal.
+Predictions are saved to ravel_output/. Detection parameters can be modified in `ravel.h`·.
 
 ### Step 2: Evaluate predictions
+
+Evaluate RAVEL predictions against the simulated misassembly ground truth:
 
 ```bash
 bash 02_evaluation/eval.sh
 ```
-
-Evaluation reports overall event-level precision, recall, and F1, together with recall stratified by the six original simulation categories. It matches predicted and true locations; a prediction's `final_type` is not required to match the injected event category. Consequently, the category-specific recall is a detection measure, not a classification-accuracy measure.
-
-The default breakpoint tolerance is 5,000 bp. Region matching requires at least 40% truth coverage; regions shorter than 1,000 bp also allow a 1,000-bp proximity match. Matching uses one-to-one assignment, with an additional prediction allowed for the other boundary of an inversion. Tandem duplications can match either validated copy or their shared junction under the rules described by `eval.py --help`.
-
-| Output in `02_evaluation/results/` | Contents |
-| --- | --- |
-| `summary.tsv` | Overall event counts, precision, recall, F1, and matching settings. |
-| `recall_by_type.tsv` | Recall by injected truth category. |
-| `matches.tsv` | Prediction-to-truth assignments. |
-| `false_positive_predictions.tsv` | Predictions unmatched by the evaluation rules. |
-| `false_negative_events.tsv` | Undetected truth events. |
-| `evaluation_metrics.png` | Overall metric bars and a category-recall heatmap. |
-
-Examples of optional settings:
-
-```bash
-bash 02_evaluation/eval.sh --no-plot
-bash 02_evaluation/eval.sh --breakpoint-tolerance 1000 --outdir 02_evaluation/results_tol1000
-python3 -B 02_evaluation/eval.py --help
-```
+The evaluation reports overall event-level precision, recall, and F1 score, together with recall across six misassembly categories. Results are saved to 02_evaluation/results/, including summary.tsv, recall_by_type.tsv, matches.tsv, false-positive and false-negative records, and evaluation_metrics.png.
 
 ### Step 3: Repair candidate events
 
-Check the inputs and required executables without writing repair results:
-
-```bash
-bash 03_local_reassembly/run.sh --check-inputs
-```
+Run the RAVEL-guided correction workflow:
 
 Run the repair workflow:
 
@@ -308,48 +255,30 @@ Run the repair workflow:
 bash 03_local_reassembly/run.sh
 ```
 
-This stage uses the assembly, reads, BAM, final predictions, and evidence chains. It does not use the simulation truth or reference segment map to choose corrections. The current script implements three routes:
+- **Local reassembly:** Extract reads around predicted misassemblies and their 20-kb flanking regions, locally reassemble them using Hifiasm, and replace affected sequences using exact-match anchors.
+- **Inversion correction:** Reverse-complement predicted inversion intervals.
+- **Misjoin correction:** Reconnect contigs based on split-read support from CLIP evidence.
 
-- **Local reassembly:** extract read segments from eligible predicted regions and their 20-kb flanks, retain segments strictly longer than 5 kb, and keep one segment per read. Assemble them with Hifiasm and align candidate contigs with minimap2. Replacements require exact sequence anchors of at least 500 bp on each side.
-- **Inversion correction:** reverse-complement eligible `INVERSION` intervals directly, without Hifiasm.
-- **Misjoin correction:** inspect standalone `CLIP` events jointly using split-read connections. Apply complete, unambiguous, sequence-preserving reconnections, with at least 3 unique supporting reads and the default 0.8 support-fraction checks.
+To check the required inputs and tools before running:
+```bash
+bash 03_local_reassembly/run.sh --check-inputs
+```
 
 ### Optional: Regenerate the simulated assembly
 
-This is a separate step, not part of `run_demo.sh`. From `run_demo`:
+Regenerate the simulated misassembled assembly independently of `run_demo.sh`:
 
 ```bash
 cd 01_simulation
 bash run_simulation.sh
 ```
+The generated assembly, ground truth, and segment map are saved in `01_simulation/`.
 
-The wrapper decompresses the supplied reference if needed, runs the assembly-error simulator, indexes the new assembly, and compresses the reference and simulated assembly. The resulting files are written in `01_simulation/`:
-
-```text
-simulated_assembly.fa.gz
-simulated_assembly.fa.fai
-misassembly_truth.tsv
-assembly_segment_map.tsv
-```
-
-Inspect simulation parameters or explicitly replace previous simulation outputs:
-
-```bash
-python3 -B simulate_misassemblies.py --help
-bash run_simulation.sh --force
-```
-
-Clean regenerated simulation outputs:
-
-```bash
-bash run_simulation.sh clean
-```
-
-Simulation cleanup retains the supplied compressed reference, its index, and the annotation files. Neither simulation nor its cleanup modifies `run_demo/data/`. If you evaluate a newly simulated assembly, generate a matching BAM and pass the corresponding assembly, truth, and segment map to the relevant stages; the supplied BAM must not be reused after changing the assembly.
+Note: Newly simulated assemblies require corresponding read alignments (BAM) for detection and evaluation. The supplied BAM should not be reused with a different assembly.
 
 ## Contact
 
-For questions or bug reports, include the command used, the RAVEL log, input assembly/BAM details, and a small reproducible example when possible.
+For questions or bug reports, please provide the command, relevant logs, input file details, and a reproducible example if possible.
 
 Tangchao Kong: [dracomalfoy233@163.com](mailto:dracomalfoy233@163.com)
 
